@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel - Live Control</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#f0f8ff;margin:0;padding:0;}
+header{background:linear-gradient(135deg,#2196f3,#03a9f4);color:white;padding:20px;text-align:center;}
+h1{margin:0;font-size:24px;}
+.container{padding:20px;}
+.tab{display:none;}
+.tab.active{display:block;}
+nav{display:flex;justify-content:center;gap:10px;margin-bottom:20px;}
+nav button{padding:10px 20px;border:none;border-radius:10px;cursor:pointer;background:#03a9f4;color:white;font-weight:bold;}
+nav button.active{background:#0288d1;}
+input, select, textarea{padding:8px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+table, th, td{border:1px solid #ccc;}
+th, td{padding:10px;text-align:center;}
+button.action-btn{padding:5px 10px;border:none;border-radius:5px;background:#4caf50;color:white;cursor:pointer;}
+button.reject-btn{background:#f44336;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Admin Panel - Mini App Live Control</h1>
+</header>
+
+<div class="container">
+
+<!-- Login -->
+<div id="loginTab" class="tab active">
+<h2>Login</h2>
+<input type="email" id="adminEmail" placeholder="Admin Email">
+<input type="password" id="adminPassword" placeholder="Password">
+<button onclick="adminLogin()">Login</button>
+<p id="loginMsg" style="color:red;"></p>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboardTab" class="tab">
+<nav>
+<button class="tabBtn active" onclick="showTab('settingsTab', this)">Settings</button>
+<button class="tabBtn" onclick="showTab('noticesTab', this)">Notices</button>
+<button class="tabBtn" onclick="showTab('usersTab', this)">Users</button>
+<button class="tabBtn" onclick="showTab('withdrawTab', this)">Withdraw</button>
+<button class="tabBtn" onclick="showTab('topUsersTab', this)">Top Users</button>
+</nav>
+
+<div id="settingsTab" class="tab active">
+<h2>Mini App Settings</h2>
+<label>Task Reward (Coins):</label>
+<input type="number" id="taskReward">
+<label>Max Tasks:</label>
+<input type="number" id="maxTasks">
+<label>Min Withdraw:</label>
+<input type="number" id="minWithdraw">
+<label>Ad Zone ID:</label>
+<input type="text" id="adZoneId">
+<label>Sound ON/OFF:</label>
+<select id="soundToggle"><option value="true">ON</option><option value="false">OFF</option></select>
+<button onclick="saveSettings()">Save Settings</button>
+<p id="settingsMsg" style="color:green;"></p>
+</div>
+
+<div id="noticesTab" class="tab">
+<h2>Notices</h2>
+<textarea id="noticeText" placeholder="Enter new notice"></textarea>
+<button onclick="addNotice()">Add Notice</button>
+<ul id="noticeList"></ul>
+</div>
+
+<div id="usersTab" class="tab">
+<h2>Users</h2>
+<table>
+<thead><tr><th>ID</th><th>Name</th><th>Balance</th><th>Edit Balance</th></tr></thead>
+<tbody id="usersTable"></tbody>
+</table>
+</div>
+
+<div id="withdrawTab" class="tab">
+<h2>Withdraw Requests</h2>
+<table>
+<thead><tr><th>User ID</th><th>Amount</th><th>Method</th><th>Number</th><th>Action</th></tr></thead>
+<tbody id="withdrawTable"></tbody>
+</table>
+</div>
+
+<div id="topUsersTab" class="tab">
+<h2>Top Users</h2>
+<table>
+<thead><tr><th>Name</th><th>Balance</th></tr></thead>
+<tbody id="topUsersTable"></tbody>
+</table>
+</div>
+
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+
+<script>
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyDmCxab-JATSllZiErE8TAa-D2j4tnKHxQ",
+  authDomain: "chatgp-369e9.firebaseapp.com",
+  databaseURL: "https://chatgp-369e9-default-rtdb.firebaseio.com",
+  projectId: "chatgp-369e9",
+  storageBucket: "chatgp-369e9.firebasestorage.app",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "1:1091085252310:web:1dc89c79d348313c893b77"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const auth = firebase.auth();
+
+// Tabs
+function showTab(tabId, btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// Login
+function adminLogin(){
+  const email=document.getElementById('adminEmail').value;
+  const pass=document.getElementById('adminPassword').value;
+  auth.signInWithEmailAndPassword(email, pass)
+    .then(()=>{document.getElementById('loginTab').classList.remove('active');document.getElementById('dashboardTab').classList.add('active');loadData();})
+    .catch(err=>{document.getElementById('loginMsg').textContent=err.message;});
+}
+
+// Load Data
+function loadData(){
+  db.ref('settings').on('value', snap=>{
+    const d=snap.val()||{};
+    document.getElementById('taskReward').value=d.taskReward||50;
+    document.getElementById('maxTasks').value=d.maxTasks||10;
+    document.getElementById('minWithdraw').value=d.minWithdraw||10000;
+    document.getElementById('adZoneId').value=d.adZone||"9853823";
+    document.getElementById('soundToggle').value=d.sound+"";
+  });
+
+  db.ref('notices').on('value', snap=>{
+    const notices=snap.val()||{};
+    const list=document.getElementById('noticeList'); list.innerHTML='';
+    Object.keys(notices).forEach(k=>{let li=document.createElement('li');li.textContent=notices[k];list.appendChild(li);});
+  });
+
+  db.ref('users').on('value', snap=>{
+    const users=snap.val()||{};
+    const tbody=document.getElementById('usersTable'); tbody.innerHTML='';
+    Object.keys(users).forEach(uid=>{
+      const u=users[uid];
+      let tr=document.createElement('tr');
+      tr.innerHTML=`<td>${uid}</td><td>${u.name}</td><td>${u.balance}</td>
+      <td><input type="number" value="${u.balance}" id="bal_${uid}"><button onclick="updateBalance('${uid}')">Save</button></td>`;
+      tbody.appendChild(tr);
+    });
+  });
+
+  db.ref('withdrawRequests').on('value', snap=>{
+    const reqs=snap.val()||{};
+    const tbody=document.getElementById('withdrawTable'); tbody.innerHTML='';
+    Object.keys(reqs).forEach(rid=>{
+      const r=reqs[rid];
+      let tr=document.createElement('tr');
+      tr.innerHTML=`<td>${r.userId}</td><td>${r.amount}</td><td>${r.method}</td><td>${r.number}</td>
+      <td><button class="action-btn" onclick="approveWithdraw('${rid}')">Approve</button>
+      <button class="reject-btn" onclick="rejectWithdraw('${rid}')">Reject</button></td>`;
+      tbody.appendChild(tr);
+    });
+  });
+
+  db.ref('topUsers').on('value', snap=>{
+    const top=snap.val()||{};
+    const tbody=document.getElementById('topUsersTable'); tbody.innerHTML='';
+    Object.keys(top).forEach(k=>{
+      let tr=document.createElement('tr');
+      tr.innerHTML=`<td>${top[k].name}</td><td>${top[k].balance}</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+// Save Settings
+function saveSettings(){
+  db.ref('settings').set({
+    taskReward:Number(document.getElementById('taskReward').value),
+    maxTasks:Number(document.getElementById('maxTasks').value),
+    minWithdraw:Number(document.getElementById('minWithdraw').value),
+    adZone:document.getElementById('adZoneId').value,
+    sound:document.getElementById('soundToggle').value==="true"
+  });
+  alert("Settings saved!");
+}
+
+// Add Notice
+function addNotice(){
+  const text=document.getElementById('noticeText').value.trim();
+  if(text==='') return;
+  const key=db.ref('notices').push().key;
+  db.ref('notices/'+key).set(text);
+  document.getElementById('noticeText').value='';
+}
+
+// Update user balance
+function updateBalance(uid){
+  const val=Number(document.getElementById('bal_'+uid).value);
+  db.ref('users/'+uid+'/balance').set(val);
+}
+
+// Withdraw Approve/Reject
+function approveWithdraw(rid){db.ref('withdrawRequests/'+rid+'/approved').set(true);}
+function rejectWithdraw(rid){db.ref('withdrawRequests/'+rid).remove();}
+</script>
+</body>
+</html>
